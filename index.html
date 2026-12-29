@@ -320,6 +320,19 @@ X.forEach(x=>Z.forEach(z=>{const y=hgt(x,z);pos.push(x,y-.02,z);c.set(col(x,z,y)
 for(let i=0;i<X.length-1;i++)for(let j=0;j<n-1;j++){if(X[i]>=-.43&&X[i+1]<=25.63&&Z[j]>=-.43&&Z[j+1]<=14.43)continue;const a=i*n+j,b=a+n;ix.push(a,a+1,b,b,a+1,b+1)}
 const tg=new T.BufferGeometry();tg.setAttribute('position',new T.Float32BufferAttribute(pos,3));tg.setAttribute('color',new T.Float32BufferAttribute(cs,3));tg.setIndex(ix);tg.computeVertexNormals();
 mesh(tg,std('#fff',{vertexColors:true}),0,0,0).receiveShadow=true;
+/* rocky ground (rocky_ground_mobile.glb) draped on the terrain at the mountain foot */
+let rockLod=()=>{};
+if(T.GLTFLoader)new T.GLTFLoader().load('rocky_ground_mobile.glb',gl=>{
+ const CX=68,CZ=-94,RR=30,p=[],uv=[],cl=[],ix=[],xs=X.filter(x=>Math.abs(x-CX)<RR),zs=Z.filter(z=>Math.abs(z-CZ)<RR),n=zs.length;
+ xs.forEach(x=>zs.forEach(z=>{p.push(x,hgt(x,z)+.04,z);uv.push(x/7,z/7);cl.push(1,1,1,clamp((RR-Math.hypot(x-CX,z-CZ))/8,0,1))}));
+ for(let i=0;i<xs.length-1;i++)for(let k=0;k<n-1;k++){const a=i*n+k,b=a+n;ix.push(a,a+1,b,b,a+1,b+1)}
+ const g=new T.BufferGeometry();for(const[k,a,m]of[['position',p,3],['uv',uv,2],['uv2',uv,2],['color',cl,4]])g.setAttribute(k,new T.Float32BufferAttribute(a,m));g.setIndex(ix);g.computeVertexNormals();
+ const mats=['Rock_LOD0','Rock_LOD1'].map((name,l)=>{let m=gl.scene.getObjectByName(name).material;
+  if(LOW&&l)m=new T.MeshLambertMaterial({map:m.map});
+  for(const t of[m.map,m.normalMap,m.aoMap,m.roughnessMap])if(t){t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.anisotropy=ANI;t.needsUpdate=true}
+  Object.assign(m,{vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});m.metalness!==undefined&&(m.metalness=0);return m});
+ const rock=new T.Mesh(g,mats[1]);rock.receiveShadow=true;Out.add(rock);
+ rockLod=q=>rock.material=mats[Math.hypot(q.x-CX,q.z-CZ)<(LOW?50:90)?0:1]},undefined,e=>{console.error(e);$('task').textContent='Rocky ground didn’t load. Keep rocky_ground_mobile.glb beside index.html.'});
 /* sky and rippling water */
 const sky=tex(g=>{const q=g.createLinearGradient(0,0,0,256);q.addColorStop(0,'#3f7fd0');q.addColorStop(.5,'#cfe6f5');q.addColorStop(1,'#56704a');fill(g,q)});sky.mapping=T.EquirectangularReflectionMapping;
 const rip=tex(g=>{for(let x=0;x<256;x+=4)for(let y=0;y<256;y+=4)fill(g,`rgb(${128+30*Math.sin((x+y*2)*Math.PI/64)|0},${128+30*Math.cos((y*3-x)*Math.PI/64)|0},255)`,x,y,4,4)},30,30);rip.encoding=T.LinearEncoding;
@@ -438,7 +451,7 @@ return(dt,t)=>{
   else{const s=Math.sin(yaw),k=Math.cos(yaw),dist=8*Math.cos(pitch);let d=0;for(let e=.2;e<=dist;e+=.2){const x=p.x-s*e,z=p.z-k*e;if(W.some(([a,b,c,g])=>x>a-.2&&x<c+.2&&z>b-.2&&z<g+.2))break;d=e}
    const x=p.x-s*d,z=p.z-k*d;cam.position.set(x,Math.max(p.y+3+8*Math.sin(pitch),ground(x,z)+1),z);cam.lookAt(p.x,p.y+2.6,p.z)}
   if(Math.hypot(p.x-gx,p.z-gz)>6)regrass(p.x,p.z);
-  cullTrees(t,p);
+  rockLod(p);cullTrees(t,p);
   if(mapDue){m2.drawImage(base,0,0);fill(m2,'#ff9f1c',mx(jX)-3,mz(jZ)-3,6,6);fill(m2,'#f33',mx(p.x)-2,mz(p.z)-2,5,5)}
   if(Out.visible)for(const a of zoo){const g=a.g,dx=g.position.x-p.x,dz=g.position.z-p.z,scared=Math.hypot(dx,dz)<(drive?16:9);a.w-=dt;
    if(scared){a.h=Math.atan2(dx,dz);a.go=1;a.w=1}else if(a.w<0){a.w=2+rnd()*4;a.go=rnd()<.6?1:0;a.h=Math.hypot(g.position.x-a.home[0],g.position.z-a.home[1])>a.range?Math.atan2(a.home[0]-g.position.x,a.home[1]-g.position.z):rnd()*6}
