@@ -329,11 +329,20 @@ for(const[g,x,y,z]of[[new T.CircleGeometry(20,48),-45,-.6,-45],[new T.PlaneGeome
 const U={value:0},O=[],inst=(g,m,L,cast)=>{const q=new T.InstancedMesh(g,m,L.length),o=new T.Object3D();L.forEach((p,i)=>{o.position.set(p[0],p[1],p[2]);o.scale.setScalar(p[3]);o.rotation.set(0,p[4]||0,p[5]||0);o.updateMatrix();q.setMatrixAt(i,o.matrix)});q.frustumCulled=false;q.castShadow=!!cast;Out.add(q);return q};
 const sway=m=>{m.onBeforeCompile=s=>{s.uniforms.uT=U;s.vertexShader='uniform float uT;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(uT*1.6+instanceMatrix[3][0]+instanceMatrix[3][2])*.05*max(position.y,0.);')};return m};
 const spot=(minH,maxH,road)=>{for(;;){const x=-150+rnd()*320,z=-200+rnd()*300,y=hgt(x,z);if(y>minH&&y<maxH&&Math.hypot(x-12,z-4)>28&&path(x,z)>road&&Math.hypot(x-12,z-60)>35&&Math.hypot(x+45,z+45)>23)return[x,y,z,.7+rnd()*.7,rnd()*6]}};
-const up=(g,y)=>(g.translate(0,y,0),g),chunks={};
-for(let i=0;i<750;i++){const p=spot(-.3,18,5);(chunks[(p[0]/50|0)+','+(p[2]/50|0)]??=[[],[],p[0],p[2]])[i%2].push(p);O.push([p[0],p[2],.45*p[3]])}
-const trunk=up(new T.CylinderGeometry(.25,.4,3,6),1.5),bark=std('#5b3d25'),pine=sway(std('#2f6b35')),oak=sway(std('#5e9638'));
-const pg=[up(new T.ConeGeometry(1.9,5,10,3),4.5),up(new T.ConeGeometry(1.9,5,5),4.5)],og=[up(new T.IcosahedronGeometry(2.1,1),4.2),up(new T.IcosahedronGeometry(2.1,0),4.2)];
-const CH2=Object.values(chunks).map(([a,b,x,z])=>({x,z,a:inst(pg[0],pine,a,1),b:inst(og[0],oak,b,1),t:inst(trunk,bark,[...a,...b],1)}));
+const up=(g,y)=>(g.translate(0,y,0),g),bark=std('#5b3d25');
+/* trees: instanced copies of the uploaded model (tree_mobile.glb) */
+const TREES=[];for(let n=0;n<4000&&TREES.length<240;n++){const[x,y,z]=spot(-.3,18,6);if(Math.hypot(x-32,z+22)<14||TREES.some(t=>Math.hypot(x-t.x,z-t.z)<7))continue;const k=.75+rnd()*.55;TREES.push({x,y:y-.1,z,k,v:n%3,a:rnd()*6.283});O.push([x,z,.4*k])}
+{const o=new T.Object3D();for(const t of TREES){o.position.set(t.x,t.y,t.z);o.scale.setScalar(t.k);o.rotation.y=t.a;o.updateMatrix();t.m=o.matrix.clone();t.s=new T.Sphere(new V(t.x,t.y+5*t.k,t.z),9*t.k)}}
+const sets=[[[],[]],[[],[]],[[],[]]],gust=m=>{m.onBeforeCompile=s=>{s.uniforms.uT=U;s.vertexShader='uniform float uT;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat bend=smoothstep(1.2,9.,position.y),ph=uT*1.4+instanceMatrix[3][0]*.13+instanceMatrix[3][2]*.17;transformed.x+=(sin(ph)*.22+sin(ph*2.7+position.z*1.3)*.07)*bend;transformed.z+=cos(ph*.8)*.12*bend;transformed.y+=sin(uT*3.+position.x*2.+ph)*.04*bend;')}};
+if(T.GLTFLoader)new T.GLTFLoader().load('tree_mobile.glb',gl=>{gl.scene.traverse(o=>{if(!o.isMesh)return;const[,v,l,name]=o.name.match(/v(\d)_l(\d)_(\w+)/),a=o.material;if(a.map)a.map.anisotropy=ANI;
+ const m=new(LOW?T.MeshLambertMaterial:T.MeshStandardMaterial)({map:a.map,alphaTest:a.alphaTest,side:T.DoubleSide});if(l=='0')gust(m);
+ const q=new T.InstancedMesh(o.geometry,m,TREES.length);q.count=0;q.frustumCulled=false;q.receiveShadow=true;q.castShadow=l=='0';Out.add(q);sets[v][l].push(q)});due=0},undefined,e=>{console.error(e);$('task').textContent='Trees didn’t load. Keep tree_mobile.glb beside index.html.'});
+/* 8 times a second: skip trees outside the view, then pick detailed or light copies */
+let due=0;const view=new T.Frustum(),pv=new T.Matrix4(),ball=new T.Sphere();
+const cullTrees=(t,p)=>{if(t<due)return;due=t+.125;cam.updateMatrixWorld();view.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+ const n=[[0,0],[0,0],[0,0]],near=LOW?36:80,far=LOW?140:260;
+ for(const q of TREES){const d=Math.hypot(p.x-q.x,p.z-q.z);if(d>far)continue;ball.copy(q.s).radius+=5;if(!view.intersectsSphere(ball))continue;const l=d<near?0:1,i=n[q.v][l]++;for(const m of sets[q.v][l])m.setMatrixAt(i,q.m)}
+ sets.forEach((s,v)=>s.forEach((g,l)=>{for(const m of g){m.count=n[v][l];m.instanceMatrix.needsUpdate=true}}))};
 const many=(k,f)=>Array.from({length:k},f);
 const rocks=many(220,()=>spot(-.8,30,3));inst(new T.DodecahedronGeometry(.9),std('#8a857c',{flatShading:true}),rocks,1);rocks.forEach(p=>p[3]>.9&&O.push([p[0],p[2],.8*p[3]]));
 inst(up(new T.IcosahedronGeometry(.8,0),.4),sway(std('#3d7a2e')),many(350,()=>spot(-.3,14,3)));
@@ -429,7 +438,7 @@ return(dt,t)=>{
   else{const s=Math.sin(yaw),k=Math.cos(yaw),dist=8*Math.cos(pitch);let d=0;for(let e=.2;e<=dist;e+=.2){const x=p.x-s*e,z=p.z-k*e;if(W.some(([a,b,c,g])=>x>a-.2&&x<c+.2&&z>b-.2&&z<g+.2))break;d=e}
    const x=p.x-s*d,z=p.z-k*d;cam.position.set(x,Math.max(p.y+3+8*Math.sin(pitch),ground(x,z)+1),z);cam.lookAt(p.x,p.y+2.6,p.z)}
   if(Math.hypot(p.x-gx,p.z-gz)>6)regrass(p.x,p.z);
-  for(const q of CH2){const d=Math.hypot(p.x-q.x,p.z-q.z),vis=d<(LOW?130:240);q.a.visible=q.b.visible=q.t.visible=vis;q.a.castShadow=q.b.castShadow=q.t.castShadow=d<60;q.a.geometry=pg[d<80?0:1];q.b.geometry=og[d<80?0:1]}
+  cullTrees(t,p);
   if(mapDue){m2.drawImage(base,0,0);fill(m2,'#ff9f1c',mx(jX)-3,mz(jZ)-3,6,6);fill(m2,'#f33',mx(p.x)-2,mz(p.z)-2,5,5)}
   if(Out.visible)for(const a of zoo){const g=a.g,dx=g.position.x-p.x,dz=g.position.z-p.z,scared=Math.hypot(dx,dz)<(drive?16:9);a.w-=dt;
    if(scared){a.h=Math.atan2(dx,dz);a.go=1;a.w=1}else if(a.w<0){a.w=2+rnd()*4;a.go=rnd()<.6?1:0;a.h=Math.hypot(g.position.x-a.home[0],g.position.z-a.home[1])>a.range?Math.atan2(a.home[0]-g.position.x,a.home[1]-g.position.z):rnd()*6}
