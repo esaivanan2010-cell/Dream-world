@@ -398,20 +398,28 @@ const flyer=(color,s)=>{const g=new T.Group();Out.add(g);const m=std(color,{side
 const birds=many(14,(_,i)=>flyer('#333a45',.8)),flies=many(30,(_,i)=>({...flyer(['#ff9f1c','#4cc9f0','#ffdd57'][i%3],.25),at:fl[i*9]}));
 /* jeep */
 const J=new T.Group();J.rotation.order='YXZ';Out.add(J);
-const paint=std('#4b6b2f',{metalness:.5,roughness:.35}),dark=std('#17181a'),chrome=std('#cfd4d8',{metalness:.9,roughness:.2}),lamp=std('#fff6d0',{emissive:0xffe2a0,emissiveIntensity:0}),leather=std('#5a3a28');
-const b=(w,h,d,x,y,z,m=paint)=>{const o=mesh(new T.BoxGeometry(w,h,d),m,x,y,z,J);o.castShadow=true;return o};
-b(3,.4,5.2,0,.9,0,dark);for(const s of[-1,1]){b(.18,.9,2.4,s*1.41,1.55,-.3);b(.5,.25,1.5,s*1.6,1.7,1.7,dark);b(.5,.25,1.5,s*1.6,1.7,-1.7,dark);b(.14,1.5,.14,s*1.38,2.75,.85,dark);b(.14,1.5,.14,s*1.38,2.75,-1.4,dark);b(.14,.14,2.4,s*1.38,3.5,-.27,dark);b(.9,.2,.9,s*.65,1.45,-.4,leather);b(.9,1.1,.2,s*.65,2,-.9,leather);mesh(new T.SphereGeometry(.24,12,8),lamp,s*.85,1.6,2.65,J)}
-b(2.9,.8,1.7,0,1.5,1.75);b(2.9,1,1,0,1.55,-2);b(2.7,.35,.4,0,2,.75,dark);b(3,.3,.3,0,.95,2.75,chrome);b(3,.3,.3,0,.95,-2.7,chrome);for(let i=-3;i<4;i++)b(.1,.55,.06,i*.2,1.45,2.62,chrome);b(2.8,.14,.14,0,3.5,.85,dark);b(2.8,.14,.14,0,3.5,-1.4,dark);
-b(2.6,1.15,.05,0,2.75,.85,std('#bfe3ff',{transparent:true,opacity:.3,roughness:.05}));mesh(new T.TorusGeometry(.36,.05,8,24),dark,.65,2.35,.45,J).rotation.x=-.5;mesh(new T.TorusGeometry(.5,.25,10,20),dark,0,1.9,-2.75,J);
-const tyre=new T.CylinderGeometry(.75,.75,.55,20),rim=new T.CylinderGeometry(.38,.38,.58,8);tyre.rotateZ(Math.PI/2);rim.rotateZ(Math.PI/2);
-const wheels=[[1.6,1.7],[-1.6,1.7],[1.6,-1.7],[-1.6,-1.7]].map(([x,z])=>{const piv=new T.Group(),spin=new T.Group();piv.position.set(x,.75,z);J.add(piv);piv.add(spin);mesh(tyre,dark,0,0,0,spin).castShadow=true;mesh(rim,chrome,0,0,0,spin);return{piv,spin,front:z>0}});
-const beam=new T.SpotLight(0xfff0cc,0,50,.55,.5);beam.position.set(0,1.8,2.6);beam.target.position.set(0,0,18);J.add(beam,beam.target);
+/* jeep: the uploaded model, jeep_mobile.glb */
+const lamp=std('#fff6d0',{emissive:0xffe2a0,emissiveIntensity:0}),wheels=[];let lod0,lod1,jeepAnim;
+if(LOW)mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.3,depthWrite:false}),0,.06,0,J).rotation.x=-Math.PI/2,J.children[0].scale.set(1.8,4,1);
+if(T.GLTFLoader)new T.GLTFLoader().load('jeep_mobile.glb',gl=>{
+ const root=gl.scene;root.scale.setScalar(.85);lod0=root.getObjectByName('LOD0');lod1=root.getObjectByName('LOD1');lod1.visible=false;
+ root.traverse(o=>{if(o.isMesh){const m=o.material;m.envMap=sky;if(m.map)m.map.anisotropy=ANI;o.castShadow=!LOW;o.receiveShadow=true}
+  const w=o.name.match(/^Wheel_([FR])[AB]/);if(w){o.rotation.order='YXZ';wheels.push({o,front:w[1]=='F'})}});
+ J.add(root);
+ /* plays clips only if the file has some; this one has none, so no mixer is made */
+ const clips=gl.animations;console.log('Jeep animations:',clips.map(c=>c.name));
+ if(clips.length){const mx=new T.AnimationMixer(root),get=r=>{const c=clips.find(c=>r.test(c.name));return c&&mx.clipAction(c)};
+  const A={idle:get(/idle/i),drive:get(/drive|driving|move/i),turn:get(/turn|steer/i)},door=get(/door/i);let cur,was=false;
+  jeepAnim=dt=>{const n=Math.abs(v)<.3?A.idle:(Math.abs(steer)>.2&&A.turn)||A.drive;if(n!==cur){if(cur)cur.fadeOut(.3);if(n)n.reset().fadeIn(.3).play();cur=n}
+   if(door&&drive!==was){was=drive;door.reset().setLoop(T.LoopOnce).play()}mx.update(dt)}}
+},undefined,e=>{console.error(e);$('task').textContent='Jeep didn’t load. Keep jeep_mobile.glb beside index.html.'});
+const beam=new T.SpotLight(0xfff0cc,0,50,.55,.5);beam.position.set(0,1.6,3.8);beam.target.position.set(0,0,18);J.add(beam,beam.target);
 let jX=15,jZ=-10,jh=Math.PI,v=0,steer=0,drive=false,brake=false,lights=false;const cp=new V();J.position.set(jX,0,jZ);J.rotation.y=jh;
 const hit=(x,z,r)=>O.some(([a,b,q])=>Math.hypot(x-a,z-b)<q+r)||C.some(([a,b,c,d])=>x>a-r&&x<c+r&&z>b-r&&z<d+r);
 const btn=(t,bot,fn)=>{const e=document.createElement('button');e.textContent=t;e.style.cssText=`right:120px;bottom:${bot}px;display:none`;document.body.appendChild(e);fn(e);return e};
 const bb=btn('Brake',36,e=>{e.onpointerdown=()=>brake=true;e.onpointerup=e.onpointercancel=e.onpointerleave=()=>brake=false});
 const lb=btn('Light',130,e=>e.onpointerdown=()=>{lights=!lights;beam.intensity=lights?3:0;lamp.emissiveIntensity=lights?2:0});
-const atDoor=()=>Math.hypot(P.position.x-6.6,P.position.z)<2.6,atJeep=()=>Math.hypot(P.position.x-jX,P.position.z-jZ)<4;
+const atDoor=()=>Math.hypot(P.position.x-6.6,P.position.z)<2.6,atJeep=()=>Math.hypot(P.position.x-jX,P.position.z-jZ)<4.8;
 const indoorUse=use;use=()=>{if(seq)return indoorUse();if(drive){drive=false;v=0;brake=false;for(const s of[3,-3,4.5,-4.5]){const x=jX+Math.cos(jh)*s,z=jZ-Math.sin(jh)*s;if(!hit(x,z,.3)&&ground(x,z)>-.7){P.position.set(x,ground(x,z),z);break}}yaw=jh;return}
  if(atJeep()){drive=true;cp.copy(cam.position);return}if(atDoor()){open=!open;dc[0]=open?1e5:4.9;dc[2]=open?1e5:8.3;return}indoorUse()};
 $('act').onpointerdown=()=>use();
@@ -431,14 +439,16 @@ return(dt,t)=>{
  if(forest){const d=Math.hypot(P.position.x-FX,P.position.z-FZ);forest.visible=d<(LOW?150:230);for(const o of casters)o.castShadow=d<65}
  if(drive){const iy=jy+(keys.KeyS?1:0)-(keys.KeyW?1:0),ixx=jx+(keys.KeyD?1:0)-(keys.KeyA?1:0);
   v-=iy*14*dt;if(brake||keys.Space)v-=Math.sign(v)*Math.min(Math.abs(v),30*dt);v=clamp(v*(1-.5*dt),-7,18);
-  steer+=(-clamp(ixx,-1,1)*.55-steer)*Math.min(1,dt*6);const h=jh+v*Math.tan(steer)/3.4*dt,x=jX+Math.sin(h)*v*dt,z=jZ+Math.cos(h)*v*dt,d=Math.abs(v*dt),s=Math.sign(v)*2.2,fx=x+Math.sin(h)*s,fz=z+Math.cos(h)*s;
+  steer+=(-clamp(ixx,-1,1)*.55-steer)*Math.min(1,dt*6);const h=jh+v*Math.tan(steer)/3.4*dt,x=jX+Math.sin(h)*v*dt,z=jZ+Math.cos(h)*v*dt,d=Math.abs(v*dt),s=Math.sign(v)*3.2,fx=x+Math.sin(h)*s,fz=z+Math.cos(h)*s;
   if(d>0&&(hit(x,z,1.7)||hit(fx,fz,1)||ground(fx,fz)<-.7||(ground(x,z)-ground(jX,jZ))/d>1))v*=-.2;else{jX=x;jZ=z;jh=h}
-  for(const w of wheels){w.spin.rotation.x+=v*dt/.75;if(w.front)w.piv.rotation.y=steer}}
- const sn=Math.sin(jh),cn=Math.cos(jh),f=ground(jX+sn*1.8,jZ+cn*1.8),bk=ground(jX-sn*1.8,jZ-cn*1.8),l=ground(jX+cn*1.5,jZ-sn*1.5),r=ground(jX-cn*1.5,jZ+sn*1.5);
- J.position.set(jX,(f+bk)/2,jZ);J.rotation.set(-Math.atan((f-bk)/3.6),jh,Math.atan((l-r)/3));
+  for(const w of wheels){w.o.rotation.x+=v*dt/.62;if(w.front)w.o.rotation.y=steer}}
+ if(jeepAnim)jeepAnim(dt);
+ if(lod0){const near=cam.position.distanceTo(J.position)<(LOW?32:60);lod0.visible=near;lod1.visible=!near}
+ const sn=Math.sin(jh),cn=Math.cos(jh),f=ground(jX+sn*2.6,jZ+cn*2.6),bk=ground(jX-sn*2.6,jZ-cn*2.6),l=ground(jX+cn*1.5,jZ-sn*1.5),r=ground(jX-cn*1.5,jZ+sn*1.5);
+ J.position.set(jX,(f+bk)/2,jZ);J.rotation.set(-Math.atan((f-bk)/5.2),jh,Math.atan((l-r)/3));
  const p=P.position;if(drive)p.set(jX,J.position.y,jZ);
  const out=drive||!(p.x>-.3&&p.x<25.5&&p.z>-.3&&p.z<14.3);
- if(out&&!drive&&!seq){for(const[a,b,q]of O.concat([[jX,jZ,1.9]])){const dx=p.x-a,dz=p.z-b,d=Math.hypot(dx,dz);if(d<q+.3&&d>1e-6){p.x=a+dx/d*(q+.3);p.z=b+dz/d*(q+.3)}}
+ if(out&&!drive&&!seq){for(const[a,b,q]of O.concat([-2.6,0,2.6].map(e=>[jX+Math.sin(jh)*e,jZ+Math.cos(jh)*e,1.7]))){const dx=p.x-a,dz=p.z-b,d=Math.hypot(dx,dz);if(d<q+.3&&d>1e-6){p.x=a+dx/d*(q+.3);p.z=b+dz/d*(q+.3)}}
   if(ground(p.x,p.z)<-.7){p.x=safe[0];p.z=safe[1]}else safe=[p.x,p.z];p.y=ground(p.x,p.z)}
  else if(!seq&&!out){p.y=0;safe=[p.x,p.z]}
  Out.visible=out||open;M.visible=!LOW&&!Out.visible;Outdoors=out;floor.material.opacity=Out.visible?1:.93;P.visible=!drive;PM.visible=!LOW&&!drive&&!Out.visible;blob.visible=!drive&&!seq;blob.position.y=p.y+.02;
